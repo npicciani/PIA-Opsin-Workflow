@@ -1,0 +1,12 @@
+# Workflow outputs
+results/
+logs/
+.snakemake/
+
+# Input transcriptomes dropped into resources/ (not tracked -- large, project-specific)
+resources/*.pep
+
+# Python / editor cruft
+__pycache__/
+*.pyc
+.DS_Store
