@@ -17,7 +17,7 @@ CLADE_ANCHOR_2 = "Cavia_porcellus_H0W479_RGR_retinochrome"
 
 rule make_blastdb:
     input:
-        pep="resources/{transcriptome}.pep",
+        pep="resources/input/{transcriptome}.pep",
     output:
         multiext(
             "results/opsins/{transcriptome}/{transcriptome}.blastdb",
@@ -64,7 +64,7 @@ rule extract_candidate_opsins:
     input:
         script="workflow/scripts/extract_seqs_by_id.py",
         ids="results/opsins/{transcriptome}/{transcriptome}.candidate_opsins_seq_list",
-        pep="resources/{transcriptome}.pep",
+        pep="resources/input/{transcriptome}.pep",
     output:
         "results/opsins/{transcriptome}/{transcriptome}.candidate_opsins.fasta",
     shell:
@@ -150,7 +150,7 @@ rule get_opsins:
     input:
         script="workflow/scripts/extract_seqs_by_id.py",
         ids="results/opsins/{transcriptome}/{transcriptome}.opsinQueryList.txt",
-        pep="resources/{transcriptome}.pep",
+        pep="resources/input/{transcriptome}.pep",
     output:
         "results/opsins/{transcriptome}.opsins.fasta",
     shell:

@@ -6,7 +6,7 @@ min_version("6.4.1")
 # load rules
 include: "rules/opsins.smk"
 
-transcriptomes, = glob_wildcards("resources/{transcriptome}.pep")
+transcriptomes, = glob_wildcards("resources/input/{transcriptome}.pep")
 
 
 # target rule

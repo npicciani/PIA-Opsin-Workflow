@@ -6,24 +6,35 @@ This workflow was developed as the `data-mining/` stage of the deepseaOpsins pro
 
 ## Setup
 
-Create a conda environment with the tools needed to run the pipeline:
-
-```
-conda env create -f pia_snakemake.yaml -n pia_snakemake
-conda activate pia_snakemake
-```
-
-## Running the pipeline
-
-Run from the root of this repository -- all paths in the workflow are relative to it:
+Clone the repository and create a conda environment with the tools needed to run the pipeline:
 
 ```
 git clone https://github.com/npicciani/PIA-Opsin-Workflow.git
 cd PIA-Opsin-Workflow
+conda env create -f pia_snakemake.yaml -n pia_snakemake
+conda activate pia_snakemake
+```
+
+## Input
+
+Put your translated transcriptomes in [`resources/input/`](resources/input/), one file per transcriptome, named `{transcriptome}.pep` (FASTA of translated ORFs, e.g. from TransDecoder):
+
+```
+resources/input/Mnemiopsis_leidyi.pep
+resources/input/Bolinopsis_infundibulum.pep
+```
+
+These are the only files you need to supply. They are git-ignored, so they stay local to your copy; the fixed reference files used by every run are tracked and ship with the repo (see [Reference resources](#reference-resources) below).
+
+## Running the pipeline
+
+Run from the root of the repository -- all paths in the workflow are relative to it:
+
+```
 snakemake --cores all
 ```
 
-Snakemake will build every `results/opsins/{transcriptome}.opsins.fasta` requested for the translated transcriptomes (`{transcriptome}.pep`) placed in the folder `resources`. Those `.pep` inputs are git-ignored, so they stay local to your copy; the three reference files below are tracked and ship with the repo.
+Snakemake globs `resources/input/` and builds one `results/opsins/{transcriptome}.opsins.fasta` for every `{transcriptome}.pep` it finds there.
 
 ## Pipeline overview
 
@@ -57,7 +68,7 @@ Each step below is its own Snakemake rule, chained in this order:
 
 ## Reference resources
 
-Fixed across all transcriptomes (`resources`):
+Fixed across all transcriptomes, tracked in `resources/` (alongside the `input/` folder you fill in):
 
 - `baits0206.fasta` — opsin bait sequences for the BLAST search
 - `all_0512_gt1_rs50_s65.aln` — reference opsin alignment

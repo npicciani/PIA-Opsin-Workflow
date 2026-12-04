@@ -3,8 +3,8 @@ results/
 logs/
 .snakemake/
 
-# Input transcriptomes dropped into resources/ (not tracked -- large, project-specific)
-resources/*.pep
+# Input transcriptomes dropped into resources/input/ (not tracked -- large, project-specific)
+resources/input/*.pep
 
 # Python / editor cruft
 __pycache__/
