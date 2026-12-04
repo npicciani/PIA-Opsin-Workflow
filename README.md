@@ -62,3 +62,7 @@ Fixed across all transcriptomes (`resources`):
 - `baits0206.fasta` — opsin bait sequences for the BLAST search
 - `all_0512_gt1_rs50_s65.aln` — reference opsin alignment
 - `rep17.treefile` — reference opsin phylogeny used for placement
+
+## License
+
+[MIT](LICENSE)
