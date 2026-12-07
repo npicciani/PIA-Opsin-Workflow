@@ -17,12 +17,16 @@ conda activate pia_snakemake
 
 ## Input
 
-Put your translated transcriptomes in [`resources/input/`](resources/input/), one file per transcriptome, named `{transcriptome}.pep` (FASTA of translated ORFs, e.g. from TransDecoder):
+Drop your translated transcriptomes in [`resources/input/`](resources/input/), one file per transcriptome (FASTA of translated ORFs, e.g. from TransDecoder). Any file in that folder is used, whatever its extension:
 
 ```
 resources/input/Mnemiopsis_leidyi.pep
-resources/input/Bolinopsis_infundibulum.pep
+resources/input/Bolinopsis_infundibulum.faa
+resources/input/Beroe_ovata.pep.fasta
+resources/input/Hormiphora_californensis
 ```
+
+Each file becomes one transcriptome, named after the file with its sequence-file extensions (`.pep`, `.fa`, `.faa`, `.fas`, `.fasta`, `.fsa`, `.aa`, `.prot`, `.seq`) stripped -- so the four files above run as `Mnemiopsis_leidyi`, `Bolinopsis_infundibulum`, `Beroe_ovata` and `Hormiphora_californensis`. This README, dot-files and subdirectories are ignored. Two files that reduce to the same name, or a file name containing whitespace, stop the run with an error.
 
 These are the only files you need to supply. They are git-ignored, so they stay local to your copy; the fixed reference files used by every run are tracked and ship with the repo (see [Reference resources](#reference-resources) below).
 
@@ -34,7 +38,7 @@ Run from the root of the repository -- all paths in the workflow are relative to
 snakemake --cores all
 ```
 
-Snakemake globs `resources/input/` and builds one `results/opsins/{transcriptome}.opsins.fasta` for every `{transcriptome}.pep` it finds there.
+Snakemake reads `resources/input/` and builds one `results/opsins/{transcriptome}.opsins.fasta` for every file it finds there.
 
 ## Pipeline overview
 
@@ -44,7 +48,7 @@ Each step below is its own Snakemake rule, chained in this order:
 
 `make_blastdb → blastp_opsins → extract_blast_hits → extract_candidate_opsins → align_candidate_opsins → aln_to_phylip → raxml_epa → clean_raxml_tree → detach_opsin_clade → list_opsin_queries → get_opsins`
 
-1. **make_blastdb** — Builds a BLAST protein database from the transcriptome's translated ORFs (`{transcriptome}.pep`).
+1. **make_blastdb** — Builds a BLAST protein database from the transcriptome's translated ORFs (its file in `resources/input/`).
 
 2. **blastp_opsins** — Searches that database with a curated set of opsin "bait" sequences (`resources/baits0206.fasta`) to find candidate opsin hits (blastp, e-value cutoff 1e-10).
 

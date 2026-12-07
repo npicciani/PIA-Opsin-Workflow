@@ -3,7 +3,10 @@
 # script becomes its own rule below; the biopython/ete3 logic that doesn't
 # translate cleanly to shell lives in small scripts under workflow/scripts/.
 #
-# Reference resources are fixed across all transcriptomes (not wildcards).
+# Reference resources are fixed across all transcriptomes (not wildcards). The
+# per-transcriptome input file is whatever was found in resources/input/, so it
+# is resolved through transcriptome_pep() (defined in the Snakefile) rather than
+# spelled out as a path pattern.
 
 BAIT = "resources/baits0206.fasta"
 REF_ALIGNMENT = "resources/all_0512_gt1_rs50_s65.aln"
@@ -17,7 +20,7 @@ CLADE_ANCHOR_2 = "Cavia_porcellus_H0W479_RGR_retinochrome"
 
 rule make_blastdb:
     input:
-        pep="resources/input/{transcriptome}.pep",
+        pep=transcriptome_pep,
     output:
         multiext(
             "results/opsins/{transcriptome}/{transcriptome}.blastdb",
@@ -30,7 +33,7 @@ rule make_blastdb:
     log:
         "logs/opsins/{transcriptome}_make_blastdb.log",
     shell:
-        "makeblastdb -in {input.pep} -dbtype prot -parse_seqids "
+        "makeblastdb -in {input.pep:q} -dbtype prot -parse_seqids "
         "-out {params.dbname} &> {log}"
 
 
@@ -64,11 +67,11 @@ rule extract_candidate_opsins:
     input:
         script="workflow/scripts/extract_seqs_by_id.py",
         ids="results/opsins/{transcriptome}/{transcriptome}.candidate_opsins_seq_list",
-        pep="resources/input/{transcriptome}.pep",
+        pep=transcriptome_pep,
     output:
         "results/opsins/{transcriptome}/{transcriptome}.candidate_opsins.fasta",
     shell:
-        "python {input.script} {input.ids} {input.pep} {output}"
+        "python {input.script} {input.ids} {input.pep:q} {output}"
 
 
 rule align_candidate_opsins:
@@ -150,8 +153,8 @@ rule get_opsins:
     input:
         script="workflow/scripts/extract_seqs_by_id.py",
         ids="results/opsins/{transcriptome}/{transcriptome}.opsinQueryList.txt",
-        pep="resources/input/{transcriptome}.pep",
+        pep=transcriptome_pep,
     output:
         "results/opsins/{transcriptome}.opsins.fasta",
     shell:
-        "python {input.script} {input.ids} {input.pep} {output}"
+        "python {input.script} {input.ids} {input.pep:q} {output}"

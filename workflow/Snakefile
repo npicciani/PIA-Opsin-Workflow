@@ -1,12 +1,108 @@
+import re
+import sys
+from pathlib import Path
+
+from snakemake.exceptions import WorkflowError
 from snakemake.utils import min_version
 
 min_version("6.4.1")
 
 
+# -- input discovery --------------------------------------------------------
+#
+# Any file dropped in resources/input/ counts as one translated transcriptome
+# (FASTA of translated ORFs), whatever it is called -- .pep, .fasta, .faa, or
+# no extension at all. Only housekeeping entries are ignored: this folder's
+# README, dot-files (.gitignore, .DS_Store, ...) and subdirectories.
+#
+# The transcriptome name carried through the workflow, and into every output
+# path, is the file name with its sequence-file extensions stripped:
+#
+#     Mnemiopsis_leidyi.pep       -> Mnemiopsis_leidyi
+#     Bolinopsis_infundibulum.faa -> Bolinopsis_infundibulum
+#     Beroe_ovata.pep.fasta       -> Beroe_ovata
+#     Hormiphora_californensis    -> Hormiphora_californensis
+
+INPUT_DIR = Path("resources/input")
+IGNORED_NAMES = {"README.md"}
+SEQUENCE_SUFFIXES = {
+    ".aa",
+    ".fa",
+    ".faa",
+    ".fas",
+    ".fasta",
+    ".fsa",
+    ".pep",
+    ".prot",
+    ".seq",
+}
+
+
+def transcriptome_name(path):
+    """File name with any trailing sequence-file extensions removed."""
+    name = path.name
+    while True:
+        stem, dot, suffix = name.rpartition(".")
+        if not dot or "." + suffix.lower() not in SEQUENCE_SUFFIXES:
+            return name
+        name = stem
+
+
+def discover_transcriptomes(directory):
+    """Map transcriptome name -> input file for every file in `directory`."""
+    if not directory.is_dir():
+        sys.stderr.write(
+            f"WARNING: input folder {directory}/ does not exist; nothing to run.\n"
+        )
+        return {}
+
+    found = {}
+    for path in sorted(directory.iterdir()):
+        if (
+            not path.is_file()
+            or path.name.startswith(".")
+            or path.name in IGNORED_NAMES
+        ):
+            continue
+        name = transcriptome_name(path)
+        if re.search(r"\s", name):
+            raise WorkflowError(
+                f"Input file {path.name!r} in {directory}/ has whitespace in its "
+                "name, which breaks the shell commands and output paths built "
+                "from it. Rename it, e.g. replacing spaces with underscores."
+            )
+        if name in found:
+            raise WorkflowError(
+                f"Input files {Path(found[name]).name!r} and {path.name!r} in "
+                f"{directory}/ both map to the transcriptome name {name!r}. "
+                "Rename one of them."
+            )
+        found[name] = str(path)
+
+    if not found:
+        sys.stderr.write(
+            f"WARNING: no input files found in {directory}/; nothing to run.\n"
+        )
+    return found
+
+
+TRANSCRIPTOME_FILES = discover_transcriptomes(INPUT_DIR)
+transcriptomes = sorted(TRANSCRIPTOME_FILES)
+
+
+def transcriptome_pep(wildcards):
+    """The input file the given transcriptome name was discovered from."""
+    return TRANSCRIPTOME_FILES[wildcards.transcriptome]
+
+
+# Names are taken verbatim from file names and may contain dots, so pin the
+# wildcard to the discovered set to keep output paths unambiguous.
+wildcard_constraints:
+    transcriptome="|".join(re.escape(name) for name in transcriptomes) or r"[^/]+",
+
+
 # load rules
 include: "rules/opsins.smk"
-
-transcriptomes, = glob_wildcards("resources/input/{transcriptome}.pep")
 
 
 # target rule

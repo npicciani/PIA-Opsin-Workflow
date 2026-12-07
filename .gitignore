@@ -4,7 +4,8 @@ logs/
 .snakemake/
 
 # Input transcriptomes dropped into resources/input/ (not tracked -- large, project-specific)
-resources/input/*.pep
+resources/input/*
+!resources/input/README.md
 
 # Python / editor cruft
 __pycache__/
