@@ -67,7 +67,7 @@ rule make_blastdb:
         "-out {params.dbname} &> {log}"
 
 
-rule blastp_opsins:
+checkpoint blastp_opsins:
     input:
         db=rules.make_blastdb.output,
         baits=BAIT,
@@ -200,9 +200,49 @@ rule restore_opsin_headers:
         fasta=rules.get_opsins.output,
         headermap=rules.sanitize_headers.output.headermap,
     output:
-        "results/opsins/{transcriptome}.opsins.fasta",
+        "results/opsins/{transcriptome}/{transcriptome}.opsins.restored.fasta",
     log:
         "logs/opsins/{transcriptome}_restore_headers.log",
     shell:
         "python {input.script} restore -m {input.headermap} "
         "-i {input.fasta} -o {output} --fasta &> {log}"
+
+
+def opsins_or_empty(wildcards):
+    # Decide, after blastp has run, whether this transcriptome has anything
+    # to align and place. With no hit above the e-value cut-off the
+    # candidate FASTA would be empty and `mafft --add` exits non-zero,
+    # failing the whole transcriptome; gate here instead and emit an empty
+    # opsin set, which is the correct result rather than an error.
+    blast = checkpoints.blastp_opsins.get(**wildcards).output[0]
+    with open(blast) as fh:
+        has_hits = any(line.strip() and not line.startswith("#") for line in fh)
+    template = (
+        "results/opsins/{transcriptome}/{transcriptome}.opsins.restored.fasta"
+        if has_hits
+        else "results/opsins/{transcriptome}/{transcriptome}.opsins.none.fasta"
+    )
+    return template.format(**wildcards)
+
+
+rule no_blast_hits:
+    # Reached only when blastp returned nothing; writes an empty opsin set.
+    input:
+        "results/opsins/{transcriptome}/{transcriptome}.opsins_blast_results",
+    output:
+        "results/opsins/{transcriptome}/{transcriptome}.opsins.none.fasta",
+    log:
+        "logs/opsins/{transcriptome}_no_blast_hits.log",
+    shell:
+        "echo 'no blastp hit above the e-value cut-off; writing an empty "
+        "opsin set' > {log} && : > {output}"
+
+
+rule finalize_opsins:
+    # Single producer of the final target, from whichever branch applies.
+    input:
+        opsins_or_empty,
+    output:
+        "results/opsins/{transcriptome}.opsins.fasta",
+    shell:
+        "cp {input} {output}"
