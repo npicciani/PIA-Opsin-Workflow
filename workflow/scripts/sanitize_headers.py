@@ -146,9 +146,9 @@ def restore(args):
                 if token in mapping:
                     out.write(">%s%s" % (mapping[token], term))
                     hits += 1
+                else:
                     out.write(line)
                     misses += 1
-                    out.write(line); misses += 1
         else:
             cols = None
             if args.columns:
