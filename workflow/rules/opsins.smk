@@ -8,6 +8,13 @@
 # is resolved through transcriptome_pep() (defined in the Snakefile) rather than
 # spelled out as a path pattern.
 
+# Short, BLAST-safe id prefix used by the sanitize/restore rules. Keep a
+# non-letter in it: makeblastdb -parse_seqids files a BARE 3-letter prefix
+# such as "seq"/"pep"/"orf" as a GenBank/EMBL accession at 5, 7 or 9 digits
+# (gb|SEQ11111), which uppercases the id in BLAST output so hits no longer
+# match the FASTA.
+ID_PREFIX = "seq_"
+
 BAIT = "resources/baits0206.fasta"
 REF_ALIGNMENT = "resources/all_0512_gt1_rs50_s65.aln"
 REF_TREE = "resources/rep17.treefile"
@@ -18,9 +25,32 @@ CLADE_ANCHOR_1 = "Patiria_miniata_ops5_chaopsin"
 CLADE_ANCHOR_2 = "Cavia_porcellus_H0W479_RGR_retinochrome"
 
 
+rule sanitize_headers:
+    # Replace every header with a short, BLAST- and RAxML-safe id.
+    #
+    # Headers from translators/assemblers are both too long for makeblastdb
+    # (local ids are capped at 50 characters) and contain characters RAxML
+    # rejects in taxon names (":", "(", ")", ",", ";", "[", "]", "/").
+    # Everything downstream runs on the short ids; restore_opsin_headers
+    # maps the final opsin set back to the original names.
+    input:
+        script="workflow/scripts/sanitize_headers.py",
+        pep=transcriptome_pep,
+    output:
+        pep="results/opsins/{transcriptome}/{transcriptome}.sanitized.pep",
+        headermap="results/opsins/{transcriptome}/{transcriptome}.header_map.tsv",
+    params:
+        prefix=ID_PREFIX,
+    log:
+        "logs/opsins/{transcriptome}_sanitize_headers.log",
+    shell:
+        "python {input.script} sanitize -i {input.pep:q} -o {output.pep} "
+        "-m {output.headermap} --prefix {params.prefix} &> {log}"
+
+
 rule make_blastdb:
     input:
-        pep=transcriptome_pep,
+        pep=rules.sanitize_headers.output.pep,
     output:
         multiext(
             "results/opsins/{transcriptome}/{transcriptome}.blastdb",
@@ -67,7 +97,7 @@ rule extract_candidate_opsins:
     input:
         script="workflow/scripts/extract_seqs_by_id.py",
         ids="results/opsins/{transcriptome}/{transcriptome}.candidate_opsins_seq_list",
-        pep=transcriptome_pep,
+        pep=rules.sanitize_headers.output.pep,
     output:
         "results/opsins/{transcriptome}/{transcriptome}.candidate_opsins.fasta",
     shell:
@@ -153,8 +183,26 @@ rule get_opsins:
     input:
         script="workflow/scripts/extract_seqs_by_id.py",
         ids="results/opsins/{transcriptome}/{transcriptome}.opsinQueryList.txt",
-        pep=transcriptome_pep,
+        pep=rules.sanitize_headers.output.pep,
     output:
-        "results/opsins/{transcriptome}.opsins.fasta",
+        "results/opsins/{transcriptome}/{transcriptome}.opsins.sanitized.fasta",
     shell:
         "python {input.script} {input.ids} {input.pep:q} {output}"
+
+
+rule restore_opsin_headers:
+    # Put the original headers back, on the final opsin set only.
+    # Intermediates keep the short ids; this is the single place names are
+    # mapped back, so results/opsins/{transcriptome}.opsins.fasta carries
+    # exactly the headers of the input proteome.
+    input:
+        script="workflow/scripts/sanitize_headers.py",
+        fasta=rules.get_opsins.output,
+        headermap=rules.sanitize_headers.output.headermap,
+    output:
+        "results/opsins/{transcriptome}.opsins.fasta",
+    log:
+        "logs/opsins/{transcriptome}_restore_headers.log",
+    shell:
+        "python {input.script} restore -m {input.headermap} "
+        "-i {input.fasta} -o {output} --fasta &> {log}"
